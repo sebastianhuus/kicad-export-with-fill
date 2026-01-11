@@ -1,0 +1,62 @@
+#!/bin/bash
+#
+# Wrapper script to run kicad_export_pdf.py with KiCad's Python
+#
+
+# Resolve symlinks to get the real script directory
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+    DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+    SOURCE="$(readlink "$SOURCE")"
+    # If $SOURCE is relative, resolve it relative to the symlink's directory
+    [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+
+PYTHON_SCRIPT="$SCRIPT_DIR/kicad_export_pdf.py"
+
+# Try to find KiCad's Python
+find_kicad_python() {
+    # macOS KiCad 9.x location
+    local macos_python="/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3"
+    if [[ -x "$macos_python" ]]; then
+        echo "$macos_python"
+        return
+    fi
+
+    # macOS alternative location
+    local macos_python_alt="/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/3.9/bin/python3"
+    if [[ -x "$macos_python_alt" ]]; then
+        echo "$macos_python_alt"
+        return
+    fi
+
+    # Linux: try system python with pcbnew
+    if python3 -c "import pcbnew" 2>/dev/null; then
+        echo "python3"
+        return
+    fi
+
+    # Check KICAD_PYTHON environment variable
+    if [[ -n "$KICAD_PYTHON" && -x "$KICAD_PYTHON" ]]; then
+        echo "$KICAD_PYTHON"
+        return
+    fi
+
+    return 1
+}
+
+KICAD_PYTHON=$(find_kicad_python)
+
+if [[ -z "$KICAD_PYTHON" ]]; then
+    echo "Error: Could not find KiCad's Python installation." >&2
+    echo "" >&2
+    echo "Please set KICAD_PYTHON environment variable to the path of KiCad's Python:" >&2
+    echo "  export KICAD_PYTHON=/path/to/kicad/python3" >&2
+    echo "" >&2
+    echo "On macOS, this is typically:" >&2
+    echo "  /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3" >&2
+    exit 1
+fi
+
+exec "$KICAD_PYTHON" "$PYTHON_SCRIPT" "$@"
